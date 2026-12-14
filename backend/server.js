@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import admin from "firebase-admin";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -24,16 +24,20 @@ let initError = null;
 const serviceAccountPath = path.join(__dirname, "serviceAccountKey.json");
 
 try {
-  if (fs.existsSync(serviceAccountPath)) {
+  if (admin.apps.length > 0) {
+    db = admin.firestore();
+  } else if (fs.existsSync(serviceAccountPath)) {
     const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, "utf8"));
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount)
     });
     db = admin.firestore();
-  } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault()
-    });
+  } else if (
+    process.env.GOOGLE_APPLICATION_CREDENTIALS ||
+    process.env.FUNCTION_TARGET ||
+    process.env.K_SERVICE
+  ) {
+    admin.initializeApp();
     db = admin.firestore();
   } else {
     initError = "Missing backend/serviceAccountKey.json (see README.md for setup).";
@@ -147,9 +151,16 @@ app.delete("/api/items/:id", requireDb, async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
-  if (!db) {
-    console.warn(`Warning: ${initError}`);
-  }
-});
+const isDirectRun =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectRun) {
+  app.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT}`);
+    if (!db) {
+      console.warn(`Warning: ${initError}`);
+    }
+  });
+}
+
+export default app;

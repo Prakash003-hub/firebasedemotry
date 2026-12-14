@@ -6,13 +6,16 @@ A **Create, Read, Update, Delete (CRUD)** project with a separate **Frontend** (
 
 ```
 ├── backend/
+│   ├── index.js                     # Cloud Functions v2 entry point (exports `api`)
 │   ├── package.json
-│   ├── server.js                    # Express API + serves frontend/
+│   ├── server.js                    # Express API + local static server
 │   └── serviceAccountKey.example.json
 ├── frontend/
 │   ├── index.html                   # UI form and items list
 │   ├── style.css                    # Styling
 │   └── app.js                       # Calls /api/items endpoints
+├── firebase.json                    # Firebase Hosting + /api/** rewrite to Function
+├── .firebaserc                      # Firebase project alias
 └── README.md
 ```
 
@@ -61,6 +64,29 @@ Open `http://localhost:3000` in your browser:
 - **Read:** Items load from Firestore via `GET /api/items` (click **Refresh** anytime).
 - **Update:** Click **Edit** on an item, update the fields, and click **Update Item**.
 - **Delete:** Click **Delete** on an item to remove it from Firestore.
+
+---
+
+## Deploy to Firebase Hosting (Frontend + Backend)
+
+`firebase.json` is configured to host `frontend/` on **Firebase Hosting** and route `/api/**` requests to the `api` **Cloud Function** (`backend/index.js`).
+
+> **Note:** Deploying Cloud Functions (2nd gen) requires the Firebase **Blaze (pay-as-you-go)** plan.
+
+1. **Install Firebase CLI** (if not already installed):
+   ```powershell
+   npm install -g firebase-tools
+   ```
+2. **Login to Firebase:**
+   ```powershell
+   firebase login
+   ```
+3. **Set your Project ID** in `.firebaserc` (replace `YOUR_PROJECT_ID` with your Firebase project ID).
+4. **Deploy Hosting + Backend Function:**
+   ```powershell
+   firebase deploy
+   ```
+5. Open the **Hosting URL** printed by the CLI (e.g., `https://your-project-id.web.app`).
 
 ---
 
