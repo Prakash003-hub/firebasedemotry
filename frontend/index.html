@@ -3,19 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Firebase CRUD (Frontend + Backend)</title>
+  <title>Firebase CRUD - welcomebackjd</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="container">
     <header class="header">
       <h1>Firebase Firestore CRUD</h1>
-      <p class="subtitle">Frontend + Express Backend + Cloud Firestore</p>
+      <p class="subtitle">Real-time Create, Read, Update, and Delete (Project: welcomebackjd)</p>
     </header>
-
-    <div id="config-warning" class="alert hidden">
-      <strong>Setup required:</strong> <span id="config-warning-text"></span>
-    </div>
 
     <div id="status-message" class="status hidden"></div>
 
@@ -44,10 +40,7 @@
     <section class="card">
       <div class="list-header">
         <h2>Items</h2>
-        <div class="list-controls">
-          <button type="button" id="refresh-btn" class="btn btn-edit">Refresh</button>
-          <span id="item-count" class="badge">0</span>
-        </div>
+        <span id="item-count" class="badge">0</span>
       </div>
       <ul id="items-list" class="items-list">
         <li class="empty-state">Loading items...</li>
@@ -55,6 +48,6 @@
     </section>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

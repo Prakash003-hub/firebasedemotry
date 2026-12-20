@@ -1,7 +1,18 @@
-const API_BASE = "/api";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  onSnapshot,
+  doc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+  query,
+  orderBy
+} from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
 
-const configWarning = document.getElementById("config-warning");
-const configWarningText = document.getElementById("config-warning-text");
 const statusMessage = document.getElementById("status-message");
 const form = document.getElementById("item-form");
 const formTitle = document.getElementById("form-title");
@@ -10,9 +21,12 @@ const titleInput = document.getElementById("title");
 const descriptionInput = document.getElementById("description");
 const submitBtn = document.getElementById("submit-btn");
 const cancelBtn = document.getElementById("cancel-btn");
-const refreshBtn = document.getElementById("refresh-btn");
 const itemsList = document.getElementById("items-list");
 const itemCount = document.getElementById("item-count");
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const itemsCollection = collection(db, "items");
 
 function showStatus(message, type = "success") {
   statusMessage.textContent = message;
@@ -30,11 +44,11 @@ function resetForm() {
   cancelBtn.classList.add("hidden");
 }
 
-function renderItems(items) {
+function renderItems(snapshot) {
   itemsList.innerHTML = "";
-  itemCount.textContent = items.length;
+  itemCount.textContent = snapshot.size;
 
-  if (items.length === 0) {
+  if (snapshot.empty) {
     const empty = document.createElement("li");
     empty.className = "empty-state";
     empty.textContent = "No items yet. Add one above!";
@@ -42,7 +56,8 @@ function renderItems(items) {
     return;
   }
 
-  items.forEach((item) => {
+  snapshot.forEach((docSnap) => {
+    const data = docSnap.data();
     const li = document.createElement("li");
     li.className = "item-row";
 
@@ -50,12 +65,12 @@ function renderItems(items) {
     content.className = "item-content";
 
     const h3 = document.createElement("h3");
-    h3.textContent = item.title || "Untitled";
+    h3.textContent = data.title || "Untitled";
     content.appendChild(h3);
 
-    if (item.description) {
+    if (data.description) {
       const p = document.createElement("p");
-      p.textContent = item.description;
+      p.textContent = data.description;
       content.appendChild(p);
     }
 
@@ -67,9 +82,9 @@ function renderItems(items) {
     editBtn.className = "btn btn-edit";
     editBtn.textContent = "Edit";
     editBtn.addEventListener("click", () => {
-      itemIdInput.value = item.id;
-      titleInput.value = item.title || "";
-      descriptionInput.value = item.description || "";
+      itemIdInput.value = docSnap.id;
+      titleInput.value = data.title || "";
+      descriptionInput.value = data.description || "";
       formTitle.textContent = "Edit Item";
       submitBtn.textContent = "Update Item";
       cancelBtn.classList.remove("hidden");
@@ -80,7 +95,7 @@ function renderItems(items) {
     deleteBtn.type = "button";
     deleteBtn.className = "btn btn-delete";
     deleteBtn.textContent = "Delete";
-    deleteBtn.addEventListener("click", () => handleDelete(item.id));
+    deleteBtn.addEventListener("click", () => handleDelete(docSnap.id));
 
     actions.append(editBtn, deleteBtn);
     li.append(content, actions);
@@ -88,39 +103,29 @@ function renderItems(items) {
   });
 }
 
-async function apiRequest(endpoint, options = {}) {
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error || "Request failed");
-  }
-  return data;
-}
-
-async function loadItems() {
-  try {
-    const items = await apiRequest("/items");
-    renderItems(items);
-  } catch (err) {
-    itemsList.innerHTML = `<li class="empty-state">${err.message}</li>`;
-  }
-}
-
 async function handleDelete(id) {
   try {
-    await apiRequest(`/items/${encodeURIComponent(id)}`, { method: "DELETE" });
+    await deleteDoc(doc(db, "items", id));
     if (itemIdInput.value === id) {
       resetForm();
     }
     showStatus("Item deleted.");
-    await loadItems();
   } catch (err) {
+    console.error("Delete error:", err);
     showStatus(`Failed to delete item: ${err.message}`, "error");
   }
 }
+
+const itemsQuery = query(itemsCollection, orderBy("createdAt", "desc"));
+onSnapshot(
+  itemsQuery,
+  (snapshot) => renderItems(snapshot),
+  (err) => {
+    console.error("Snapshot error:", err);
+    itemsList.innerHTML = `<li class="empty-state">Error loading items: ${err.message}</li>`;
+    showStatus(`Firestore error: ${err.message}`, "error");
+  }
+);
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -132,44 +137,25 @@ form.addEventListener("submit", async (e) => {
 
   try {
     if (editingId) {
-      await apiRequest(`/items/${encodeURIComponent(editingId)}`, {
-        method: "PUT",
-        body: JSON.stringify({ title, description })
+      await updateDoc(doc(db, "items", editingId), {
+        title,
+        description,
+        updatedAt: serverTimestamp()
       });
       showStatus("Item updated.");
     } else {
-      await apiRequest("/items", {
-        method: "POST",
-        body: JSON.stringify({ title, description })
+      await addDoc(itemsCollection, {
+        title,
+        description,
+        createdAt: serverTimestamp()
       });
       showStatus("Item added.");
     }
     resetForm();
-    await loadItems();
   } catch (err) {
+    console.error("Save error:", err);
     showStatus(`Failed to save item: ${err.message}`, "error");
   }
 });
 
 cancelBtn.addEventListener("click", resetForm);
-refreshBtn.addEventListener("click", loadItems);
-
-async function init() {
-  try {
-    const health = await apiRequest("/health");
-    if (!health.configured) {
-      configWarningText.textContent = health.message;
-      configWarning.classList.remove("hidden");
-      itemsList.innerHTML =
-        '<li class="empty-state">Add backend/serviceAccountKey.json and restart the server.</li>';
-      return;
-    }
-    await loadItems();
-  } catch (err) {
-    configWarningText.textContent = "Cannot reach backend server. Start it with `npm start` in backend/.";
-    configWarning.classList.remove("hidden");
-    itemsList.innerHTML = '<li class="empty-state">Backend server is not running.</li>';
-  }
-}
-
-init();
